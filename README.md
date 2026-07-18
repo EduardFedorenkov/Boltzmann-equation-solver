@@ -123,3 +123,66 @@ External BLAS/LAPACK: disabled
 
 Для разных вариантов backend используйте разные build-каталоги. Это исключает
 смешивание значений из CMake cache.
+
+## Построение графиков результатов
+
+Для построения графиков необходимы Python 3, NumPy, Pandas и Matplotlib:
+
+```powershell
+python -m pip install numpy pandas matplotlib
+```
+
+Скрипт автоматически выбирает последний полностью завершённый каталог запуска
+в `results/one_grid_solver`, строит временные зависимости и эволюцию сечения
+`vx-vy` при `vz = 0`. Для distribution и относительной ошибки создаются
+отдельные изображения с девятью равномерно выбранными моментами времени:
+
+```powershell
+python scripts/plot_results.py
+```
+
+Выбрать конкретный запуск можно явно:
+
+```powershell
+python scripts/plot_results.py `
+  --run "results/one_grid_solver/run_2026-07-18_120441"
+```
+
+Чтобы одновременно открыть интерактивные окна Matplotlib:
+
+```powershell
+python scripts/plot_results.py --show
+```
+
+PNG-файлы сохраняются в `<run-directory>/plots`.
+
+Для evolution-графиков доступны режимы, аналогичные MATLAB `shading flat` и
+`shading interp`. Они не изменяют сохранённые расчётные данные:
+
+```powershell
+python scripts/plot_results.py --distribution-shading flat
+python scripts/plot_results.py --distribution-shading interp
+```
+
+По умолчанию для distribution используется контрастная цветовая карта `turbo`.
+Можно выбрать более спокойную перцептивно равномерную карту:
+
+```powershell
+python scripts/plot_results.py --distribution-cmap inferno
+python scripts/plot_results.py --distribution-cmap plasma
+python scripts/plot_results.py --distribution-cmap viridis
+```
+
+Для distribution можно переключаться между логарифмической и линейной шкалой:
+
+```powershell
+python scripts/plot_results.py --distribution-scale log
+python scripts/plot_results.py --distribution-scale linear
+```
+
+Shading для relative error регулируется отдельно:
+
+```powershell
+python scripts/plot_results.py --relative-error-shading flat
+python scripts/plot_results.py --relative-error-shading interp
+```
