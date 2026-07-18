@@ -1,4 +1,3 @@
-# Приложение: простой транспорт
 add_executable(Boltzmann_simple_transport Boltzmann_simple_transport.cpp)
 
 target_link_libraries(Boltzmann_simple_transport PRIVATE boltzmann_core)

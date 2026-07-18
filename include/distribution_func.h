@@ -2,7 +2,7 @@
 
 #include "space_grid.h"
 #include "velocity_grid.h"
-#include "Particles.h"
+#include "particles.h"
 #include <array>
 #include <armadillo>
 #include <set>

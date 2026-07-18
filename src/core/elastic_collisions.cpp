@@ -1,4 +1,5 @@
 #include "elastic_collisions.h"
+#include <array>
 
 vec3 PolarAxisRotation(const vec3& old_axis, const vec3& new_axis, vec3& point){
 	vec3 ax = normalise(cross(old_axis, new_axis));

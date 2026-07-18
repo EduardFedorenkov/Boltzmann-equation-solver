@@ -227,7 +227,7 @@ int main() {
 		mean_velocity_z(t) = f_H.ComputeMeanVelocity()[0](2);
 		*/
 		if( !(t % 10) and t != 0){
-			f_H.SaveMatrixes(set<size_t>({0, 1}), (v_size - 1) / 2, 0, t+1);
+			f_H.SaveMatrixes(set<size_t>({0, 1}), (v_size - 1) / 2, 0, to_string(t+1));
 		}
 	}
 	return 0;
