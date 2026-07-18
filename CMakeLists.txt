@@ -10,6 +10,14 @@ option(BOLTZMANN_USE_MKL
     ON
 )
 option(BOLTZMANN_BUILD_APPS "Build solver applications" ON)
+option(BOLTZMANN_ENABLE_PROFILING
+    "Enable LOG_DURATION timing output"
+    OFF
+)
+
+if(BOLTZMANN_ENABLE_PROFILING)
+    add_compile_definitions(BOLTZMANN_ENABLE_PROFILING)
+endif()
 
 include(CTest)
 
