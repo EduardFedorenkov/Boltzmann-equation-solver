@@ -176,14 +176,11 @@ int main() {
 	RUN_TEST(tr, TestDistrFuncDistrTypes);
 	RUN_TEST(tr, TestCollisionsIntegral);
 	RUN_TEST(tr, TestSimpleTransport);
-	//RUN_TEST(tr, );
 
 	// Creating particles included in model
 	Particle H(ParticlesType::H, CollisionModel::hard_spheres);
 
 	// Space and velocity grids parameters
-	//size_t x_size = 1;
-	//double distance = 0.0;
 	size_t v_size = 11;
 
 	// Physical problem parameters
@@ -196,59 +193,79 @@ int main() {
 
 	// Distribution function building
 	DistributionFunction f_H(DistributionType::TestDistribution_1, H, v, n, T);
-	f_H.SaveMatrixes(set<size_t>({0, 1}), (v_size - 1) / 2, 0, "DF0.bin");
 	double T0 = f_H.ComputeTemperatureStatic()[0];
 	double n0 = f_H.ComputeDensity()[0];
 	DistributionFunction f_Inf(DistributionType::Maxwell, H, v, n0, T0);
+	const cube equilibrium_distribution = f_Inf.GetDistrSlice(0);
 
 	// Time step determination
 	double one_collision_time = f_H.GetOneCollisionTime();
 	double time_step = 0.05 * one_collision_time;
 	size_t time_steps = 241;
+	const size_t snapshot_interval = 10;
 
 	// Collisions Matrix building
 	mat elastic_matrix = BuildCollisionMatrix(v, H);
 
-	// Temperature, density and mean velocity for conservation checking
-	vector<double> full_time;
-	vector<double> time_for_errors;
-	vector<double> time_for_distr = {0};
-	vector<double> mean_error;
-	vec dalta_temperature(time_steps);
-	vec dalta_density(time_steps);
-	vec mean_velocity_x(time_steps);
-	vec mean_velocity_y(time_steps);
-	vec mean_velocity_z(time_steps);
-	RecordPhysParams_LocalCollTest(T, n, V_max, max(vectorise(f_H.GetDistrSlice(0))));
+	// Results are stored in a self-describing run directory.
+	ResultsWriter results(
+		"results/one_grid_solver",
+		SimulationMetadata{
+			"local_elastic_collision",
+			"H",
+			BOLTZMANN_NUMERICAL_BACKEND,
+			T,
+			n,
+			V_max,
+			max(vectorise(f_H.GetDistrSlice(0))),
+			one_collision_time,
+			time_step,
+			time_steps,
+			snapshot_interval
+		},
+		v
+	);
+	cout << "Saving results to: " << results.GetRunDirectory() << '\n';
 
-	for(size_t t = 0; t < time_steps; ++t){
-		full_time.push_back((t+1) * time_step);
+	results.WriteDiagnostics(StepDiagnostics{
+		0, 0.0, T0, 0.0, n0, 0.0, f_H.ComputeMeanVelocity()[0], std::nullopt
+	});
+	results.WriteDistributionSnapshot(0, 0.0, f_H.GetDistrSlice(0));
+
+	for(size_t step = 1; step <= time_steps; ++step){
 		f_H.RungeKutta2_ElasticCollisons(elastic_matrix, time_step, 0, true);
-		dalta_temperature(t) = abs(T0 - f_H.ComputeTemperatureStatic()[0]) / T0;
-		dalta_density(t) = abs(n0 - f_H.ComputeDensity()[0]) / n0;
-		mean_velocity_x(t) = f_H.ComputeMeanVelocity()[0](0);
-		mean_velocity_y(t) = f_H.ComputeMeanVelocity()[0](1);
-		mean_velocity_z(t) = f_H.ComputeMeanVelocity()[0](2);
-		if( !( t % 10 ) && t != 0 ){
-			time_for_distr.push_back((t+1) * time_step);
-			f_H.SaveMatrixes(set<size_t>({0, 1}), (v_size - 1) / 2, 0, "DF" + GetTimeID(t+1) + ".bin");
-			if(t > 69){
-				time_for_errors.push_back((t+1) * time_step);
-				cube delta = 200 * abs(f_H.GetDistrSlice(0) - f_Inf.GetDistrSlice(0)) /
-						abs(f_H.GetDistrSlice(0) + f_Inf.GetDistrSlice(0));
-				mean_error.push_back(accu(delta) / delta.n_elem);
-				SaveCubeSlice(delta, set<size_t>{0, 1}, (v_size - 1) / 2, "DF_errors" + GetTimeID(t+1) + ".bin");
+		const double time = step * time_step;
+		const double temperature = f_H.ComputeTemperatureStatic()[0];
+		const double density = f_H.ComputeDensity()[0];
+		const vec3 mean_velocity = f_H.ComputeMeanVelocity()[0];
+		optional<double> distribution_mean_relative_error;
+
+		if(step % snapshot_interval == 0){
+			const cube distribution = f_H.GetDistrSlice(0);
+			results.WriteDistributionSnapshot(step, time, distribution);
+
+			if(step >= 70){
+				const cube denominator = abs(distribution) + abs(equilibrium_distribution);
+				cube relative_error(size(distribution), fill::zeros);
+				const uvec nonzero = find(denominator > 0.0);
+				relative_error.elem(nonzero) =
+					2.0 * abs(distribution.elem(nonzero) - equilibrium_distribution.elem(nonzero)) /
+					denominator.elem(nonzero);
+				distribution_mean_relative_error = mean(vectorise(relative_error));
+				results.WriteRelativeErrorSnapshot(step, time, relative_error);
 			}
 		}
+
+		results.WriteDiagnostics(StepDiagnostics{
+			step,
+			time,
+			temperature,
+			abs(T0 - temperature) / T0,
+			density,
+			abs(n0 - density) / n0,
+			mean_velocity,
+			distribution_mean_relative_error
+		});
 	}
-	dalta_temperature.save("dalta_temperature.bin", raw_binary);
-	dalta_density.save("dalta_density.bin", raw_binary);
-	mean_velocity_x.save("mean_velocity_x.bin", raw_binary);
-	mean_velocity_y.save("mean_velocity_y.bin", raw_binary);
-	mean_velocity_z.save("mean_velocity_z.bin", raw_binary);
-	vec(mean_error).save("mean_error.bin", raw_binary);
-	vec(full_time).save("time1.bin", raw_binary);
-	vec(time_for_distr).save("time2.bin", raw_binary);
-	vec(time_for_errors).save("time3.bin", raw_binary);
 	return 0;
 }

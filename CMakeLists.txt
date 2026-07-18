@@ -45,12 +45,16 @@ if(BOLTZMANN_USE_MKL)
     find_package(MKL CONFIG REQUIRED)
 
     target_link_libraries(boltzmann_numerics INTERFACE MKL::MKL)
-    target_compile_definitions(boltzmann_numerics INTERFACE ARMA_USE_MKL)
+    target_compile_definitions(boltzmann_numerics INTERFACE
+        ARMA_USE_MKL
+        BOLTZMANN_NUMERICAL_BACKEND="Intel oneMKL"
+    )
 else()
     # Permit a header-only Armadillo build without an external BLAS/LAPACK.
     target_compile_definitions(boltzmann_numerics INTERFACE
         ARMA_DONT_USE_BLAS
         ARMA_DONT_USE_LAPACK
+        BOLTZMANN_NUMERICAL_BACKEND="Armadillo internal fallback"
     )
 endif()
 
@@ -62,5 +66,5 @@ if(BOLTZMANN_BUILD_APPS)
 endif()
 
 if(BUILD_TESTING)
-    add_subdirectory(src/tests/mkl_test)
+    add_subdirectory(src/tests)
 endif()
