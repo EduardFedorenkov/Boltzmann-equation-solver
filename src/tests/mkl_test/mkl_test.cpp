@@ -32,8 +32,8 @@ int main() {
     // for this call, rather than merely the configured maximum.
     mkl_verbose(1);
 #else
-    std::cout << "Numerical backend: Armadillo internal fallback\n"
-              << "External BLAS/LAPACK: disabled\n";
+    std::cout << "Numerical backend: Armadillo with BLAS/LAPACK\n"
+              << "External BLAS/LAPACK: enabled\n";
 #endif
 
     arma::mat A = arma::randu<arma::mat>(1000, 1000);
