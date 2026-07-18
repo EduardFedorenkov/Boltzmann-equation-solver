@@ -10,6 +10,14 @@ option(BOLTZMANN_USE_MKL
     ON
 )
 option(BOLTZMANN_BUILD_APPS "Build solver applications" ON)
+option(BOLTZMANN_ENABLE_PROFILING
+    "Enable LOG_DURATION timing output"
+    OFF
+)
+
+if(BOLTZMANN_ENABLE_PROFILING)
+    add_compile_definitions(BOLTZMANN_ENABLE_PROFILING)
+endif()
 
 include(CTest)
 
@@ -50,11 +58,17 @@ if(BOLTZMANN_USE_MKL)
         BOLTZMANN_NUMERICAL_BACKEND="Intel oneMKL"
     )
 else()
-    # Permit a header-only Armadillo build without an external BLAS/LAPACK.
+    # Armadillo calls the BLAS/LAPACK API directly because its wrapper library
+    # is disabled above. A non-MKL build therefore still needs both backends.
+    find_package(BLAS REQUIRED)
+    find_package(LAPACK REQUIRED)
+
+    target_link_libraries(boltzmann_numerics INTERFACE
+        BLAS::BLAS
+        LAPACK::LAPACK
+    )
     target_compile_definitions(boltzmann_numerics INTERFACE
-        ARMA_DONT_USE_BLAS
-        ARMA_DONT_USE_LAPACK
-        BOLTZMANN_NUMERICAL_BACKEND="Armadillo internal fallback"
+        BOLTZMANN_NUMERICAL_BACKEND="Armadillo with BLAS/LAPACK"
     )
 endif()
 

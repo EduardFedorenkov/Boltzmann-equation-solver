@@ -1,5 +1,6 @@
 #include "distribution_func.h"
 #include "elastic_collisions.h"
+#include "profile.h"
 #include <vector>
 #include <numeric>
 #include <algorithm>
@@ -207,6 +208,7 @@ void DistributionFunction::ChangeDFbyTransport(size_t slice_index, double time_s
 }
 
 void DistributionFunction::RungeKutta2_ElasticCollisons(const mat& coll_mat, double time_step, size_t slice_index, bool Do_treatment){
+	LOG_DURATION("RungeKutta2_ElasticCollisons")
 	cube first_coll_int = ComputeCollisionsIntegral(distribution_function(slice_index), coll_mat, velocity_grid, Do_treatment);
 	cube df_mid = distribution_function(slice_index) + time_step * first_coll_int;
 	cube second_coll_int = ComputeCollisionsIntegral(df_mid, coll_mat, velocity_grid, Do_treatment);

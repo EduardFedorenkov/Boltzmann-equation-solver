@@ -109,6 +109,48 @@ External BLAS/LAPACK: disabled
 <build-dir>/src/tests/mkl_test/Release/
 ```
 
+## Базовое профилирование
+
+В проекте есть простое встроенное профилирование крупных вычислительных участков
+с помощью макроса `LOG_DURATION`. По умолчанию оно отключено и не добавляет
+таймеры или вывод в обычную сборку.
+
+Для профильной сборки создайте отдельный build-каталог и включите опцию
+`BOLTZMANN_ENABLE_PROFILING`:
+
+```powershell
+cmake -S . -B build-profile -A x64 `
+  -DARMADILLO_INCLUDE_DIR="C:/libs/armadillo-15.2.6/include" `
+  -DBOLTZMANN_USE_MKL=ON `
+  -DBOLTZMANN_ENABLE_PROFILING=ON
+
+cmake --build build-profile --config Release --parallel
+```
+
+После запуска приложения измерения выводятся в стандартный поток ошибок в
+миллисекундах:
+
+```text
+CollisionIntegralGEMM: 27 ms
+ComputeCollisionsIntegral: 36 ms
+RungeKutta2_ElasticCollisons: 72 ms
+```
+
+В PowerShell профиль можно сохранить в отдельный файл:
+
+```powershell
+& .\build-profile\src\apps\one_grid_solver\Release\Boltzmann_one_grid_correct_coll_step.exe `
+  2> profile.log
+```
+
+Это профилирование предназначено для базовой оценки времени крупных функций.
+Таймеры могут быть вложенными, поэтому их значения нельзя складывать: время
+внутренней функции уже входит во время внешней. Для детального анализа отдельных
+строк, cache misses и вызовов внутри BLAS следует использовать sampling-профайлер.
+
+Чтобы снова отключить встроенные таймеры, сконфигурируйте сборку без этой опции
+или явно передайте `-DBOLTZMANN_ENABLE_PROFILING=OFF`.
+
 ## Возможные ошибки
 
 Если CMake не находит Armadillo, проверьте, что файл

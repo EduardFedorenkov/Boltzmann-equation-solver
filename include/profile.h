@@ -1,5 +1,7 @@
 #pragma once
 
+#if defined(BOLTZMANN_ENABLE_PROFILING)
+
 #include <chrono>
 #include <iostream>
 #include <string>
@@ -32,3 +34,9 @@ private:
 
 #define LOG_DURATION(message) \
   LogDuration UNIQ_ID(__LINE__){message};
+
+#else
+
+#define LOG_DURATION(message)
+
+#endif
