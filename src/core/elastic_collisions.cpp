@@ -1,4 +1,5 @@
 #include "elastic_collisions.h"
+#include "profile.h"
 #include <array>
 
 vec3 PolarAxisRotation(const vec3& old_axis, const vec3& new_axis, vec3& point){
@@ -61,6 +62,7 @@ pair<array<size_t, 3>, bool> FindNearestNode(const vec& vel_grid, const vec3& po
 }
 
 mat BuildCollisionMatrix(const VelocityGrid& v, const Particle& p){
+	LOG_DURATION("BuildCollisionMatrix")
 	size_t v_size = v.GetSize();
 	size_t N_angle = 500;
 	double phase_volume = pow(v.GetGridStep(),3);
@@ -132,15 +134,32 @@ cube DFShiftProcedure(const cube& df, const uvec3& position){
 }
 
 cube ComputeCollisionsIntegral(const cube& df, const mat& coll_mat, const VelocityGrid& v, bool Do_corrections){
-	size_t v_size = df.n_slices;
-	cube collisions_integral(size(df));
-	for(size_t k = 0; k < v_size; ++k){
-		for(size_t l = 0; l < v_size; ++l){
-			for(size_t m = 0; m < v_size; ++m){
-				cube df_shift = DFShiftProcedure(df, {m, l, k});
-				collisions_integral(m,l,k) = as_scalar(vectorise(df_shift).t()*coll_mat*vectorise(df_shift));
+	LOG_DURATION("ComputeCollisionsIntegral")
+	const size_t v_size = df.n_slices;
+	const size_t velocity_nodes = df.n_elem;
+	mat shifted_distributions(velocity_nodes, velocity_nodes);
+	{
+		LOG_DURATION("BuildShiftedDistributions")
+		for(size_t k = 0; k < v_size; ++k){
+			for(size_t l = 0; l < v_size; ++l){
+				for(size_t m = 0; m < v_size; ++m){
+					const size_t column = m + v_size * l + v_size * v_size * k;
+					shifted_distributions.col(column) = vectorise(DFShiftProcedure(df, {m, l, k}));
+				}
 			}
 		}
+	}
+
+	rowvec quadratic_forms;
+	{
+		LOG_DURATION("CollisionIntegralGEMM")
+		const mat transformed_distributions = coll_mat * shifted_distributions;
+		quadratic_forms = sum(shifted_distributions % transformed_distributions, 0);
+	}
+
+	cube collisions_integral(size(df));
+	for(size_t index = 0; index < velocity_nodes; ++index){
+		collisions_integral(index) = quadratic_forms(index);
 	}
 	if(Do_corrections){
 		TreatCollIntegral(collisions_integral, df, v);
@@ -149,7 +168,8 @@ cube ComputeCollisionsIntegral(const cube& df, const mat& coll_mat, const Veloci
 }
 
 mat55 TreatedConservationLawsMatrix(const cube& df, const VelocityGrid& v){
-	mat::fixed<5,5> m;
+	LOG_DURATION("TreatedConservationLawsMatrix")
+	mat::fixed<5,5> m(fill::zeros);
 	vec vel_1D = v.Get1DGrid();
 	vel_1D /= v.GetMax();
 	size_t v_size = v.GetSize();
@@ -182,7 +202,8 @@ mat55 TreatedConservationLawsMatrix(const cube& df, const VelocityGrid& v){
 }
 
 vec5 ComputeCollIntegralMoments(const cube& st, const VelocityGrid& v){
-	vec5 st_moments;
+	LOG_DURATION("ComputeCollIntegralMoments")
+	vec5 st_moments(fill::zeros);
 	size_t v_size = v.GetSize();
 	vec vel_1D = v.Get1DGrid();
 	vel_1D /= v.GetMax();
@@ -203,6 +224,7 @@ vec5 ComputeCollIntegralMoments(const cube& st, const VelocityGrid& v){
 }
 
 void TreatCollIntegral(cube& st, const cube& df, const VelocityGrid& v){
+	LOG_DURATION("TreatCollIntegral")
 	vec coef = solve(TreatedConservationLawsMatrix(df,v),ComputeCollIntegralMoments(st,v));
 	size_t v_size = v.GetSize();
 	vec vel_1D = v.Get1DGrid();

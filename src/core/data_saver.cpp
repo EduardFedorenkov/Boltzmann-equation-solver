@@ -1,4 +1,5 @@
 #include "data_saver.h"
+#include "profile.h"
 
 #include <chrono>
 #include <ctime>
@@ -162,7 +163,8 @@ void ResultsWriter::WriteCubeSnapshot(
     const double time_s,
     const arma::cube& values
 ) {
-    const size_t grid_size = velocity_grid_.GetSize();
+	LOG_DURATION("ResultsWriter::WriteCubeSnapshot")
+	const size_t grid_size = velocity_grid_.GetSize();
     if (values.n_rows != grid_size || values.n_cols != grid_size ||
         values.n_slices != grid_size) {
         throw std::invalid_argument("Snapshot dimensions do not match velocity grid");
