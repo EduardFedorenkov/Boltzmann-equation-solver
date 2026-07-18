@@ -1,0 +1,5 @@
+add_executable(Boltzmann_one_grid_correct_coll_step
+    Boltzmann_one_grid_correct_coll_step.cpp
+)
+
+target_link_libraries(Boltzmann_one_grid_correct_coll_step PRIVATE boltzmann_core)
